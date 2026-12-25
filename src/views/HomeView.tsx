@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandMark } from "../components/BrandMark";
 import { CaptionButtons } from "../components/CaptionButtons";
+import { MusicPanel, type PanelView } from "../components/MusicPanel";
 import { PlayerBar } from "../components/PlayerBar";
+import { api, artistNames, artwork } from "../lib/api";
+import { usePlayer } from "../lib/player";
 import {
   Download,
   Heart,
@@ -53,6 +56,11 @@ function greeting(): string {
 
 export function HomeView({ name, onSignOut }: HomeViewProps) {
   const [queueOpen, setQueueOpen] = useState(false);
+  const [view, setView] = useState<PanelView>("home");
+  const [libraryVersion, setLibraryVersion] = useState(0);
+  const bumpLibrary = useCallback(() => setLibraryVersion((v) => v + 1), []);
+  const player = usePlayer(bumpLibrary);
+  const [likedCount, setLikedCount] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [snap, setSnap] = useState(false);
   const [preferred, setPreferred] = useState(() => {
@@ -88,6 +96,18 @@ export function HomeView({ name, onSignOut }: HomeViewProps) {
   }, [folded]);
 
   useEffect(() => () => window.clearTimeout(snapTimer.current), []);
+
+  useEffect(() => {
+    let alive = true;
+    api.favorites().then((r) => alive && setLikedCount(r.items.length), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [libraryVersion]);
+
+  const openFolder = (index: number): void => {
+    if (index === 0) setView((v) => (v === "liked" ? "home" : "liked"));
+  };
 
   const snapOnce = useCallback((): void => {
     setSnap(true);
@@ -203,6 +223,7 @@ export function HomeView({ name, onSignOut }: HomeViewProps) {
                       type="button"
                       aria-label={folder.label}
                       title={folder.label}
+                      onClick={() => openFolder(index)}
                       className={`grid size-12 flex-none place-items-center rounded-[10px] text-white transition-transform duration-150 hover:scale-105 ${folder.art}`}
                     >
                       {index === 0 ? (
@@ -259,6 +280,8 @@ export function HomeView({ name, onSignOut }: HomeViewProps) {
                     <button
                       key={folder.label}
                       type="button"
+                      onClick={() => openFolder(index)}
+                      aria-pressed={index === 0 ? view === "liked" : undefined}
                       className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors duration-150 hover:bg-white/[0.05]"
                     >
                       <span
@@ -275,7 +298,7 @@ export function HomeView({ name, onSignOut }: HomeViewProps) {
                           {folder.label}
                         </span>
                         <span className="block truncate text-[11px] text-white/35">
-                          Playlist · 0 tracks
+                          {index === 0 ? `Playlist · ${likedCount} tracks` : "Not available yet"}
                         </span>
                       </span>
                       <span className="grid size-7 flex-none place-items-center rounded-full text-white/35 transition-colors duration-150 hover:text-white/80">
@@ -407,22 +430,11 @@ export function HomeView({ name, onSignOut }: HomeViewProps) {
                 {name}
               </h1>
               <p className="mt-3 max-w-[440px] text-[12.5px] leading-relaxed text-white/40">
-                Spotify and YouTube land here once connected.
+                Search YouTube Music and play it here.
               </p>
             </section>
 
-            <div className="mt-8 flex max-w-[520px] items-start gap-4 rounded-2xl border border-dashed border-white/[0.1] bg-white/[0.015] p-6">
-              <BrandMark className="size-11 flex-none rounded-[11px] opacity-90" />
-              <div className="min-w-0">
-                <div className="font-display text-[15px] font-semibold text-white/85">
-                  Your home is ready
-                </div>
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-white/40">
-                  Once Spotify or YouTube is connected, your mixes, shelves and recently played
-                  will show up here.
-                </p>
-              </div>
-            </div>
+            <MusicPanel view={view} player={player} libraryVersion={libraryVersion} />
           </div>
         </main>
 
@@ -446,20 +458,50 @@ export function HomeView({ name, onSignOut }: HomeViewProps) {
               <X size={14} />
             </button>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8 pb-10 text-center">
-            <span className="grid size-11 place-items-center rounded-full border border-white/[0.07] bg-white/[0.03] text-white/30">
-              <ListMusic size={17} strokeWidth={1.6} />
-            </span>
-            <p className="mt-3.5 text-[12.5px] leading-relaxed text-white/40">
-              Nothing queued — songs you play will show up here.
-            </p>
-          </div>
+          {player.queue.length === 0 ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8 pb-10 text-center">
+              <span className="grid size-11 place-items-center rounded-full border border-white/[0.07] bg-white/[0.03] text-white/30">
+                <ListMusic size={17} strokeWidth={1.6} />
+              </span>
+              <p className="mt-3.5 text-[12.5px] leading-relaxed text-white/40">
+                Nothing queued — songs you play will show up here.
+              </p>
+            </div>
+          ) : (
+            <ol className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 [scrollbar-width:none]">
+              {player.queue.map((track, i) => (
+                <li key={`${track.id}-${i}`}>
+                  <button
+                    type="button"
+                    onClick={() => player.playList(player.queue, i)}
+                    className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-white/[0.05] ${
+                      i === player.index ? "bg-white/[0.06]" : ""
+                    }`}
+                  >
+                    <img
+                      src={artwork(track.thumbnails, 60)}
+                      alt=""
+                      draggable={false}
+                      className="size-9 flex-none rounded-[7px] bg-white/[0.04] object-cover"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-[12.5px] ${i === player.index ? "text-[#a78bfa]" : "text-white/85"}`}>
+                        {track.title}
+                      </span>
+                      <span className="block truncate text-[11px] text-white/35">{artistNames(track)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
         </aside>
       </div>
 
       <PlayerBar
         queueOpen={queueOpen}
         onToggleQueue={() => setQueueOpen((value) => !value)}
+        player={player}
       />
 
       <div

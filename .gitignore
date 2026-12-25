@@ -60,3 +60,7 @@ coverage/
 # Agent / local scratch
 .opencode/
 
+
+# Rust backend
+rust-backend/target/
+koe-library.db*

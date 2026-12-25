@@ -31,7 +31,8 @@
         "default-src": "'self'",
         "img-src": "'self' data: blob: https://yt3.googleusercontent.com https://i.ytimg.com https://*.googleusercontent.com https://*.ggpht.com",
         "style-src": "'self' 'unsafe-inline'",
-        "connect-src": "'self' ipc: http://ipc.localhost https://*.spotify.com https://*.googleapis.com"
+        "connect-src": "'self' ipc: http://ipc.localhost https://*.spotify.com https://*.googleapis.com http://127.0.0.1:8787 http://localhost:8787",
+        "media-src": "'self' blob: http://127.0.0.1:8787 http://localhost:8787"
       }
     }
   },
