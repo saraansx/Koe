@@ -116,8 +116,25 @@ impl YouTubeMusic {
 #[async_trait]
 impl StreamProvider for YouTubeMusic {
     async fn audio_formats(&self, track_id: &str) -> AppResult<Vec<AudioFormat>> {
-        let body = json!({ "videoId": track_id });
-        player::audio_formats(&self.api.call(Client::Player, "player", body).await?)
+        // Try each media client in turn, like youtube_explode_dart's getManifest.
+        // A track that is gone stays gone; other failures move on to the next client.
+        let mut last = AppError::SourceChanged("no media client");
+        for client in [Client::Player, Client::PlayerIos] {
+            let body = json!({ "videoId": track_id });
+            let result = match self.api.call(client, "player", body).await {
+                Ok(response) => player::audio_formats(&response),
+                Err(error) => Err(error),
+            };
+            match result {
+                Ok(formats) => return Ok(formats),
+                Err(error @ AppError::TrackUnavailable(_)) => return Err(error),
+                Err(error) => {
+                    tracing::info!(track = track_id, ?client, %error, "media client failed");
+                    last = error;
+                }
+            }
+        }
+        Err(last)
     }
 }
 

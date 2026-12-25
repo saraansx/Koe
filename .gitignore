@@ -64,3 +64,4 @@ coverage/
 # Rust backend
 rust-backend/target/
 koe-library.db*
+koe-music.zip

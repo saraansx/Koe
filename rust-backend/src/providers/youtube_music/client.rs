@@ -20,6 +20,8 @@ pub enum Client {
     AndroidMusic,
     /// Media lookups. Its answers carry ready-to-use URLs, without signature ciphers.
     Player,
+    /// Second media client, tried when the first one fails (as youtube_explode_dart does).
+    PlayerIos,
 }
 
 pub struct InnerTube {
@@ -127,6 +129,17 @@ impl InnerTube {
                     format!("com.google.android.apps.youtube.vr.oculus/{version} (Linux; U; Android 12L) gzip"),
                 )
             }
+            Client::PlayerIos => (
+                json!({
+                    "clientName": "IOS",
+                    "clientVersion": "19.45.4",
+                    "deviceMake": "Apple",
+                    "deviceModel": "iPhone16,2",
+                    "osName": "iPhone",
+                    "osVersion": "18.1.0.22B83",
+                }),
+                "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)".to_string(),
+            ),
         };
         context["hl"] = json!("en");
         context["gl"] = json!(config.region);
